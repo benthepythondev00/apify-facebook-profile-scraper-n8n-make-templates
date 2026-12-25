@@ -1,0 +1,133 @@
+{
+  "name": "Facebook Creator Vetting Pipeline (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Weekly Creator Vetting Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-creators",
+              "name": "profiles",
+              "value": "https://www.facebook.com/zuck, https://www.facebook.com/NASA, https://www.facebook.com/Millyscommunitycafe",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-creators",
+      "name": "Set Creator Shortlist",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~facebook-profile-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ profiles: $json.profiles.split(/[,\\n]+/).map((s) => s.trim()).filter(Boolean) }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-apify-http",
+      "name": "Fetch Creator Profiles (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map((i) => i.json);\nconst rows = raw.length === 1 && Array.isArray(raw[0]) ? raw[0] : raw;\nconst profiles = rows.filter((r) => r && (r.profileId || r.url || r.username));\nreturn profiles.map((row) => {\n  const followers = typeof row.followers === 'number' ? row.followers : 0;\n  const tier = followers >= 1000000 ? 'mega' : followers >= 100000 ? 'macro' : followers >= 10000 ? 'mid' : 'micro';\n  const work = Array.isArray(row.work) ? row.work : [];\n  const education = Array.isArray(row.education) ? row.education : [];\n  const links = Array.isArray(row.externalLinks) ? row.externalLinks : [];\n  return {\n    json: {\n      username: row.username || '',\n      name: row.name || '',\n      url: row.url || '',\n      profileType: row.profileType || '',\n      category: row.category || '',\n      verified: Boolean(row.verified),\n      followers,\n      audienceTier: tier,\n      bio: row.bio || '',\n      currentCity: row.currentCity || null,\n      workSummary: work.join('; '),\n      educationSummary: education.join('; '),\n      externalLinksCount: links.length,\n      email: row.email || null,\n      latestPostAt: row.latestPostAt || null,\n      scrapedAt: row.scrapedAt || ''\n    }\n  };\n});"
+      },
+      "id": "node-score-creators",
+      "name": "Classify Creator Tier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Creator Vetting Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Creator Shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Creator Shortlist": {
+      "main": [
+        [
+          {
+            "node": "Fetch Creator Profiles (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Creator Profiles (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Classify Creator Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

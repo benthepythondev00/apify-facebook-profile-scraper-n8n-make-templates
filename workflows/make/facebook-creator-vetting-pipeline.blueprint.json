@@ -1,0 +1,120 @@
+{
+  "name": "Facebook Creator Vetting Pipeline (Apify)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:ActionSendData",
+      "version": 3,
+      "parameters": {},
+      "mapper": {
+        "url": "https://api.apify.com/v2/acts/benthepythondev~facebook-profile-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Authorization",
+            "value": "Bearer {{YOUR_APIFY_TOKEN}}"
+          }
+        ],
+        "bodyType": "raw",
+        "contentType": "application/json",
+        "data": "{\"profiles\": [\"https://www.facebook.com/zuck\", \"https://www.facebook.com/NASA\", \"https://www.facebook.com/Millyscommunitycafe\"]}",
+        "parseResponse": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        },
+        "expect": []
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicFeeder",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "array": "{{1.data}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "variables": [
+          {
+            "name": "username",
+            "value": "{{2.username}}"
+          },
+          {
+            "name": "name",
+            "value": "{{2.name}}"
+          },
+          {
+            "name": "profileType",
+            "value": "{{2.profileType}}"
+          },
+          {
+            "name": "category",
+            "value": "{{2.category}}"
+          },
+          {
+            "name": "verified",
+            "value": "{{2.verified}}"
+          },
+          {
+            "name": "followers",
+            "value": "{{2.followers}}"
+          },
+          {
+            "name": "bio",
+            "value": "{{2.bio}}"
+          },
+          {
+            "name": "currentCity",
+            "value": "{{2.currentCity}}"
+          },
+          {
+            "name": "work",
+            "value": "{{join(2.work; \"; \")}}"
+          },
+          {
+            "name": "email",
+            "value": "{{2.email}}"
+          },
+          {
+            "name": "latestPostAt",
+            "value": "{{2.latestPostAt}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "sequential": false
+    }
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "name": "Facebook Page Lead Enrichment (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Daily Lead Enrichment Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-profiles",
+              "name": "profiles",
+              "value": "https://www.facebook.com/zuck, https://www.facebook.com/NASA, https://www.facebook.com/Millyscommunitycafe",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-set-profiles",
+      "name": "Set Facebook Page List",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/benthepythondev~facebook-profile-scraper/run-sync-get-dataset-items?clean=true&format=json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $env.APIFY_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ profiles: $json.profiles.split(/[,\\n]+/).map((s) => s.trim()).filter(Boolean) }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "node-apify-http",
+      "name": "Fetch Facebook Pages (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.all().map((i) => i.json);\nconst rows = raw.length === 1 && Array.isArray(raw[0]) ? raw[0] : raw;\nconst profiles = rows.filter((r) => r && (r.profileId || r.url || r.username));\nreturn profiles.map((row) => {\n  const links = Array.isArray(row.externalLinks) ? row.externalLinks.filter(Boolean) : [];\n  const email = row.email || null;\n  const phone = row.phone || null;\n  const address = row.address || null;\n  return {\n    json: {\n      profileId: row.profileId || '',\n      username: row.username || '',\n      name: row.name || '',\n      url: row.url || '',\n      profileType: row.profileType || '',\n      category: row.category || '',\n      verified: Boolean(row.verified),\n      followers: typeof row.followers === 'number' ? row.followers : 0,\n      email,\n      phone,\n      address,\n      primaryWebsite: links[0] || null,\n      hasContact: Boolean(email || phone || links.length > 0),\n      latestPostAt: row.latestPostAt || null,\n      scrapedAt: row.scrapedAt || ''\n    }\n  };\n});"
+      },
+      "id": "node-extract-contacts",
+      "name": "Extract CRM Contact Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Lead Enrichment Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Facebook Page List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Facebook Page List": {
+      "main": [
+        [
+          {
+            "node": "Fetch Facebook Pages (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Facebook Pages (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Extract CRM Contact Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
